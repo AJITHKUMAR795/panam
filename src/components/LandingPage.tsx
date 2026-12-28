@@ -23,6 +23,7 @@ import {
   Monitor,
   Send,
   Sparkles,
+  ArrowUp,
 } from "lucide-react";
 import { Navbar } from "./Navbar";
 import { Footer } from "./Footer";
@@ -125,8 +126,12 @@ export function LandingPage() {
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [chatAdded, setChatAdded] = useState(true);
 
-  // Interactive JS states: scroll progress, hero 3D tilt, count-up, live Hinglish sandbox, salary explorer, live chat
+  // Interactive JS states: scroll progress, parallax, velocity, cursor glow, hero tilt, count-up
   const [scrollPct, setScrollPct] = useState(0);
+  const [scrollYPos, setScrollYPos] = useState(0);
+  const [scrollSpeed, setScrollSpeed] = useState(0);
+  const [cursorPos, setCursorPos] = useState({ x: 50, y: 20 });
+  const [barsVisible, setBarsVisible] = useState(false);
   const [heroTilt, setHeroTilt] = useState({ rx: 0, ry: 0 });
   const [visitsCount, setVisitsCount] = useState(15420);
   const [sayInput, setSayInput] = useState("Dinner 840, auto 120");
@@ -166,33 +171,59 @@ export function LandingPage() {
     return () => cancelAnimationFrame(raf);
   }, []);
 
-  // Scroll progress bar & section reveal observer
+  // Scroll progress bar, parallax, scroll velocity & section reveal observer
   useEffect(() => {
-    const onScroll = () => {
+    let lastY = window.scrollY;
+    let rafPending = false;
+    let decayTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const updateScroll = () => {
+      rafPending = false;
+      const y = window.scrollY;
       const doc = document.documentElement;
       const max = Math.max(1, doc.scrollHeight - window.innerHeight);
-      setScrollPct(Math.min(100, Math.round((window.scrollY / max) * 100)));
+      setScrollPct(Math.min(100, Math.round((y / max) * 100)));
+      setScrollYPos(y);
+
+      const delta = Math.min(40, Math.abs(y - lastY));
+      lastY = y;
+      setScrollSpeed(delta);
+
+      if (decayTimer) clearTimeout(decayTimer);
+      decayTimer = setTimeout(() => setScrollSpeed(0), 140);
     };
+
+    const onScroll = () => {
+      if (!rafPending) {
+        rafPending = true;
+        requestAnimationFrame(updateScroll);
+      }
+    };
+
     window.addEventListener("scroll", onScroll, { passive: true });
-    onScroll();
+    updateScroll();
 
     const revealObserver = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
           if (entry.isIntersecting) {
             entry.target.classList.add("is-visible");
+            if (entry.target.id === "where-it-went" || entry.target.id === "adds-up") {
+              setBarsVisible(true);
+            }
           }
         });
       },
       { threshold: 0.08 }
     );
 
-    document.querySelectorAll(".reveal-section").forEach((el) => {
+    document.querySelectorAll(".reveal-section, #where-it-went, #adds-up").forEach((el) => {
       revealObserver.observe(el);
     });
 
     return () => {
       window.removeEventListener("scroll", onScroll);
+      if (decayTimer) clearTimeout(decayTimer);
       revealObserver.disconnect();
     };
   }, []);
@@ -264,7 +295,24 @@ export function LandingPage() {
   };
 
   return (
-    <div className="relative min-h-screen bg-[#0d0d0e] text-[#f5f3ee]">
+    <div
+      className="relative min-h-screen bg-[#0d0d0e] text-[#f5f3ee]"
+      onMouseMove={(e) => {
+        setCursorPos({
+          x: Math.round((e.clientX / window.innerWidth) * 100),
+          y: Math.round((e.clientY / window.innerHeight) * 100),
+        });
+      }}
+    >
+      {/* Dynamic Cursor Ambient Spotlight */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-0 transition-opacity duration-500"
+        style={{
+          background: `radial-gradient(620px circle at ${cursorPos.x}% ${cursorPos.y}%, rgba(249, 115, 22, 0.065), transparent 65%)`,
+        }}
+      />
+
       {/* Live Scroll Progress Bar */}
       <div
         aria-hidden="true"
@@ -273,33 +321,58 @@ export function LandingPage() {
       />
       <Navbar />
 
-      {/* Fixed Left Vertical Timeline Rail (Desktop xl+) */}
+      {/* Interactive Left Vertical Timeline Scrubber (Desktop xl+) */}
       <aside
-        aria-hidden="true"
-        className="hidden xl:flex fixed left-5 top-1/2 -translate-y-1/2 z-30 flex-col items-start gap-2 pointer-events-none select-none"
+        aria-label="Scroll chapter timeline"
+        className="hidden xl:flex fixed left-5 top-1/2 -translate-y-1/2 z-30 flex-col items-start gap-2 select-none"
       >
         <div className="text-[11px] text-[#7a7872]">Day</div>
         <div className="font-serif-display text-4xl leading-none text-[#f5f3ee] tabular-nums">
           {activeStep.day}
         </div>
-        <div className="my-2 flex flex-col gap-[5px]">
+        <div className="my-2 flex flex-col gap-[4px]">
           {Array.from({ length: 32 }).map((_, idx) => {
             const isActive = idx === activeStep.tickIndex;
+            const matchedStep = TIMELINE_STEPS.find((s) => s.tickIndex === idx);
             return (
-              <div
+              <button
                 key={idx}
-                className={`h-[1.5px] transition-all duration-300 ${
-                  isActive
-                    ? "w-6 bg-[#f5f3ee]"
-                    : idx % 5 === 0
-                    ? "w-3 bg-white/35"
-                    : "w-2 bg-white/15"
+                type="button"
+                disabled={!matchedStep}
+                title={matchedStep ? `Day ${matchedStep.day}: ${matchedStep.label}` : undefined}
+                onClick={() => {
+                  if (!matchedStep) return;
+                  document.getElementById(matchedStep.id)?.scrollIntoView({ behavior: "smooth" });
+                }}
+                className={`group flex items-center gap-2 py-[1px] text-left ${
+                  matchedStep ? "cursor-pointer" : "pointer-events-none"
                 }`}
-              />
+              >
+                <span
+                  className={`block h-[2px] rounded-full transition-all duration-300 ${
+                    isActive
+                      ? "w-7 bg-[#f97316] shadow-[0_0_10px_rgba(249,115,22,0.7)]"
+                      : matchedStep
+                      ? "w-3.5 bg-white/40 group-hover:w-6 group-hover:bg-white"
+                      : "w-2 bg-white/15"
+                  }`}
+                />
+                {matchedStep && (
+                  <span
+                    className={`text-[10px] transition-opacity duration-200 ${
+                      isActive
+                        ? "opacity-100 text-[#f97316] font-medium"
+                        : "opacity-0 group-hover:opacity-100 text-[#9a9892]"
+                    }`}
+                  >
+                    {matchedStep.label}
+                  </span>
+                )}
+              </button>
             );
           })}
         </div>
-        <div className="max-w-[96px] text-[11px] leading-tight text-[#8b8984]">
+        <div className="max-w-[110px] text-[11px] leading-tight text-[#8b8984]">
           {activeStep.label}
         </div>
       </aside>
@@ -330,7 +403,7 @@ export function LandingPage() {
             <div
               className="relative h-44 w-44 flex items-center justify-center transition-transform duration-200 ease-out"
               style={{
-                transform: `rotateX(${heroTilt.rx}deg) rotateY(${heroTilt.ry}deg)`,
+                transform: `translateY(${Math.min(40, scrollYPos * 0.08)}px) rotateX(${heroTilt.rx}deg) rotateY(${heroTilt.ry}deg) scale(${Math.max(0.9, 1 - scrollYPos * 0.00025)})`,
               }}
             >
               <div className="absolute inset-2 rounded-[36px] bg-gradient-to-tr from-[#f97316]/30 via-[#f0c446]/20 to-[#22c55e]/20 blur-2xl" />
@@ -338,8 +411,13 @@ export function LandingPage() {
                 <PanamMark size="xl" className="!h-24 !w-24" />
               </div>
 
-              {/* Floating cream salary alert */}
-              <div className="absolute -right-14 sm:-right-20 top-1 rounded-2xl bg-[#F5F1E8] px-4 py-3 text-left text-[#111111] shadow-2xl border border-white/60 animate-float-slow">
+              {/* Floating cream salary alert with counter-parallax */}
+              <div
+                className="absolute -right-14 sm:-right-20 top-1 rounded-2xl bg-[#F5F1E8] px-4 py-3 text-left text-[#111111] shadow-2xl border border-white/60 animate-float-slow"
+                style={{
+                  transform: `translateY(${Math.max(-28, -scrollYPos * 0.06)}px)`,
+                }}
+              >
                 <div className="flex justify-center text-[#7a756c] mb-0.5">
                   <Mail className="h-3.5 w-3.5" />
                 </div>
@@ -411,8 +489,36 @@ export function LandingPage() {
           </a>
         </section>
 
+        {/* ================= SCROLL-VELOCITY FEATURE TICKER ================= */}
+        <div className="relative overflow-hidden border-y border-white/[0.07] py-4 my-4">
+          <div
+            className="flex w-max items-center gap-8 whitespace-nowrap animate-marquee text-xs font-medium tracking-wide text-[#8b8984]"
+            style={{
+              transform: `skewX(${Math.min(6, scrollSpeed * 0.18)}deg)`,
+              transition: "transform 0.2s ease-out",
+            }}
+          >
+            {[0, 1].map((dup) => (
+              <div key={dup} className="flex items-center gap-8">
+                <span className="text-[#f5f3ee]">Salary-day cycles</span>
+                <span className="text-[#f97316]">●</span>
+                <span>Hinglish “Say it” voice parser</span>
+                <span className="text-[#f0c446]">●</span>
+                <span className="text-[#f5f3ee]">UPI QR bill splitting</span>
+                <span className="text-[#22c55e]">●</span>
+                <span>Zomato · Swiggy · Metro · Kirana</span>
+                <span className="text-[#f97316]">●</span>
+                <span className="text-[#f5f3ee]">Claude &amp; ChatGPT MCP</span>
+                <span className="text-[#f0c446]">●</span>
+                <span>Zero ads · Offline first</span>
+                <span className="text-[#22c55e]">●</span>
+              </div>
+            ))}
+          </div>
+        </div>
+
         {/* ================= CHAPTER 1: IT ADDS UP / PANAM SORTS IT ================= */}
-        <section id="adds-up" className="py-24 sm:py-32">
+        <section id="adds-up" className="reveal-section py-24 sm:py-32">
           <div className="grid grid-cols-1 lg:grid-cols-12 items-center gap-12">
             <div className="lg:col-span-4 space-y-4">
               <div className="flex items-center gap-2 text-xs text-[#8b8984]">
@@ -433,11 +539,21 @@ export function LandingPage() {
 
             {/* Center Phone Mockup */}
             <div className="lg:col-span-4 flex justify-center relative">
-              {/* Floating stickers around phone */}
-              <div className="hidden sm:block absolute -left-16 -top-8 -rotate-12 scale-75 opacity-90">
+              {/* Floating stickers around phone with scroll parallax */}
+              <div
+                className="hidden sm:block absolute -left-16 -top-8 scale-75 opacity-90 transition-transform duration-150"
+                style={{
+                  transform: `translateY(${((scrollYPos - 550) * -0.05).toFixed(1)}px) rotate(${(-12 + scrollSpeed * 0.15).toFixed(1)}deg) scale(0.75)`,
+                }}
+              >
                 <ChaiSticker />
               </div>
-              <div className="hidden sm:block absolute -right-14 -bottom-6 scale-75 opacity-90">
+              <div
+                className="hidden sm:block absolute -right-14 -bottom-6 scale-75 opacity-90 transition-transform duration-150"
+                style={{
+                  transform: `translateY(${((scrollYPos - 550) * 0.05).toFixed(1)}px) rotate(${(-scrollSpeed * 0.12).toFixed(1)}deg) scale(0.75)`,
+                }}
+              >
                 <TicketSticker />
               </div>
 
@@ -463,10 +579,13 @@ export function LandingPage() {
                     {[10, 14, 8, 12, 8, 10, 8, 16, 76, 12, 14, 15, 68, 12, 6, 5, 5, 5, 5].map((h, i) => (
                       <div
                         key={i}
-                        className={`flex-1 rounded-full ${
+                        className={`flex-1 rounded-full transition-all duration-700 ${
                           i === 13 ? "bg-[#f97316]" : i < 13 ? "bg-[#f5f3ee]" : "bg-white/15"
                         }`}
-                        style={{ height: `${h}%` }}
+                        style={{
+                          height: barsVisible ? `${h}%` : "6%",
+                          transitionDelay: `${i * 25}ms`,
+                        }}
                       />
                     ))}
                   </div>
@@ -1024,8 +1143,11 @@ export function LandingPage() {
                   </div>
                   <div className="h-2.5 rounded-full bg-white/10 overflow-hidden">
                     <div
-                      className="h-full rounded-full"
-                      style={{ width: `${bar.pct}%`, backgroundColor: bar.color }}
+                      className="h-full rounded-full transition-all duration-1000 ease-out"
+                      style={{
+                        width: barsVisible ? `${bar.pct}%` : "0%",
+                        backgroundColor: bar.color,
+                      }}
                     />
                   </div>
                 </div>
@@ -1632,6 +1754,39 @@ export function LandingPage() {
       </main>
 
       <Footer />
+
+      {/* Floating Circular Scroll Progress & Back-to-Top Ring */}
+      {scrollPct > 6 && (
+        <button
+          type="button"
+          onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+          aria-label="Scroll back to top"
+          className="fixed bottom-6 right-6 z-50 h-11 w-11 rounded-full bg-[#161618]/90 backdrop-blur-xl shadow-2xl inline-flex items-center justify-center text-[#f5f3ee] hover:scale-105 transition-transform cursor-pointer"
+        >
+          <svg className="absolute inset-0 h-11 w-11 -rotate-90" viewBox="0 0 44 44">
+            <circle
+              cx="22"
+              cy="22"
+              r="19"
+              fill="none"
+              stroke="rgba(255,255,255,0.12)"
+              strokeWidth="2.2"
+            />
+            <circle
+              cx="22"
+              cy="22"
+              r="19"
+              fill="none"
+              stroke="#f97316"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeDasharray={119.38}
+              strokeDashoffset={119.38 - (119.38 * scrollPct) / 100}
+            />
+          </svg>
+          <ArrowUp className="h-4 w-4 relative z-10" />
+        </button>
+      )}
 
       <PreviewAppModal open={previewOpen} onClose={() => setPreviewOpen(false)} />
     </div>
