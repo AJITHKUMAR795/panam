@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, Sun, Moon } from "lucide-react";
 import { OrangeCatMascot } from "./Stickers";
+import { PanamLogo } from "./PanamLogo";
 
 export function AuthLayout({
   title,
@@ -34,12 +35,7 @@ export function AuthLayout({
             >
               <ChevronLeft className="h-4 w-4" />
             </Link>
-            <Link href="/" className="inline-flex items-center gap-2 font-semibold">
-              <span className="h-7 w-7 rounded-lg bg-[#f5f3ee] text-[#111111] inline-flex items-center justify-center font-bold text-sm">
-                ₹
-              </span>
-              panam
-            </Link>
+            <PanamLogo />
           </div>
 
           {/* Copy */}

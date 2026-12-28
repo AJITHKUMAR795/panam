@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -15,10 +15,13 @@ import {
   Settings,
   LogOut,
   RotateCcw,
+  Command,
 } from "lucide-react";
 import { usePanam } from "@/lib/store";
+import { PanamLogo, PanamMark } from "@/components/PanamLogo";
 import { AddEntryModal } from "./AddEntryModal";
 import { SayItModal } from "./SayItModal";
+import { CommandPalette } from "./CommandPalette";
 
 const NAV_ITEMS = [
   { href: "/app", label: "Home", icon: Home },
@@ -42,19 +45,38 @@ export function AppShell({
   const { state, signOut, resetDemoData } = usePanam();
   const [addOpen, setAddOpen] = useState(defaultAddOpen);
   const [sayOpen, setSayOpen] = useState(defaultSayOpen);
+  const [cmdOpen, setCmdOpen] = useState(false);
+
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setCmdOpen((prev) => !prev);
+      } else if (e.key === "Escape") {
+        setCmdOpen(false);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   return (
-    <div className="min-h-screen bg-[#111111] text-[#f5f3ee] flex">
+    <div className="min-h-screen bg-[#0d0d0e] text-[#f5f3ee] flex">
       {/* Desktop Left Icon Rail */}
-      <aside className="hidden md:flex fixed left-0 top-0 bottom-0 w-16 flex-col items-center justify-between border-r border-white/[0.08] bg-[#141414] py-4 z-40">
+      <aside className="hidden md:flex fixed left-0 top-0 bottom-0 w-16 flex-col items-center justify-between border-r border-white/[0.08] bg-[#131315] py-4 z-40">
         <div className="flex flex-col items-center gap-3">
-          <Link
-            href="/"
-            title="Panam Home"
-            className="h-9 w-9 rounded-xl bg-[#f5f3ee] text-[#111111] font-bold text-base inline-flex items-center justify-center hover:scale-105 transition-transform"
-          >
-            ₹
+          <Link href="/" title="Panam Home" className="group">
+            <PanamMark size="md" />
           </Link>
+
+          <button
+            type="button"
+            onClick={() => setCmdOpen(true)}
+            title="Command Bar (Ctrl+K)"
+            className="mt-1 h-8 w-8 rounded-lg bg-white/[0.05] border border-white/10 text-[#9c9a94] hover:text-white hover:border-white/25 inline-flex items-center justify-center cursor-pointer"
+          >
+            <Command className="h-3.5 w-3.5" />
+          </button>
 
           <button
             type="button"
@@ -140,13 +162,15 @@ export function AppShell({
       <main className="flex-1 md:pl-16 pb-24 md:pb-12">
         {/* Top utility bar on mobile */}
         <div className="md:hidden flex items-center justify-between px-4 py-3 border-b border-white/[0.08] bg-[#141414]">
-          <Link href="/" className="inline-flex items-center gap-2 font-semibold">
-            <span className="h-7 w-7 rounded-lg bg-[#f5f3ee] text-[#111111] inline-flex items-center justify-center font-bold text-sm">
-              ₹
-            </span>
-            panam
-          </Link>
+          <PanamLogo size="sm" />
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setCmdOpen(true)}
+              className="rounded-full border border-white/10 px-2.5 py-1 text-xs text-[#d6d4ce] inline-flex items-center gap-1"
+            >
+              <Command className="h-3 w-3" /> K
+            </button>
             <Link
               href="/app/recurring"
               className="rounded-full border border-white/10 px-3 py-1 text-xs text-[#d6d4ce]"
@@ -209,6 +233,12 @@ export function AppShell({
 
       <AddEntryModal open={addOpen} onClose={() => setAddOpen(false)} />
       <SayItModal open={sayOpen} onClose={() => setSayOpen(false)} />
+      <CommandPalette
+        open={cmdOpen}
+        onClose={() => setCmdOpen(false)}
+        onOpenAdd={() => setAddOpen(true)}
+        onOpenSay={() => setSayOpen(true)}
+      />
     </div>
   );
 }

@@ -1,16 +1,16 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Smartphone,
   ArrowUpRight,
   Check,
   ChevronDown,
   Mail,
-  Sparkles,
   Wifi,
-  TrendingUp,
+  EyeOff,
   Home,
   Receipt,
   Plus,
@@ -19,14 +19,19 @@ import {
   BarChart3,
   Search,
   ShieldCheck,
-  EyeOff,
   Lock,
   Monitor,
+  Send,
+  Sparkles,
 } from "lucide-react";
 import { Navbar } from "./Navbar";
 import { Footer } from "./Footer";
 import { PreviewAppModal } from "./PreviewAppModal";
 import { CategoryIcon } from "./CategoryIcon";
+import { PanamMark } from "./PanamLogo";
+import { usePanam } from "@/lib/store";
+import { parseBatchExpenses } from "@/lib/nlp";
+import { getSalaryCycle, formatINR } from "@/lib/format";
 import {
   ChaiSticker,
   BiryaniSticker,
@@ -111,12 +116,86 @@ const FAQ_ITEMS = [
 ];
 
 export function LandingPage() {
+  const router = useRouter();
+  const { state, addEntriesBatch } = usePanam();
   const [previewOpen, setPreviewOpen] = useState(false);
   const [activeStep, setActiveStep] = useState<TimelineStep>(TIMELINE_STEPS[0]);
   const [activeAssistant, setActiveAssistant] = useState<string>("Claude");
   const [goalSaved, setGoalSaved] = useState(66890);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [chatAdded, setChatAdded] = useState(true);
+
+  // Interactive JS states: scroll progress, hero 3D tilt, count-up, live Hinglish sandbox, salary explorer, live chat
+  const [scrollPct, setScrollPct] = useState(0);
+  const [heroTilt, setHeroTilt] = useState({ rx: 0, ry: 0 });
+  const [visitsCount, setVisitsCount] = useState(15420);
+  const [sayInput, setSayInput] = useState("Dinner 840, auto 120");
+  const [saySavedFeedback, setSaySavedFeedback] = useState(false);
+  const [demoSalaryDay, setDemoSalaryDay] = useState(25);
+  const [assistantPrompt, setAssistantPrompt] = useState("");
+  const [customAssistantReply, setCustomAssistantReply] = useState<{
+    prompt: string;
+    parsed: ReturnType<typeof parseBatchExpenses>;
+    answer?: string;
+  } | null>(null);
+
+  const liveParsed = useMemo(
+    () => parseBatchExpenses(sayInput, state.accounts, state.categories),
+    [sayInput, state.accounts, state.categories]
+  );
+
+  const liveCycle = useMemo(
+    () => getSalaryCycle(new Date(), demoSalaryDay),
+    [demoSalaryDay]
+  );
+
+  // Animated count-up for hero visits
+  useEffect(() => {
+    const start = 15420;
+    const target = 16756;
+    const duration = 900;
+    const t0 = performance.now();
+    let raf = 0;
+    const tick = (now: number) => {
+      const p = Math.min(1, (now - t0) / duration);
+      const eased = 1 - Math.pow(1 - p, 3);
+      setVisitsCount(Math.round(start + (target - start) * eased));
+      if (p < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
+  // Scroll progress bar & section reveal observer
+  useEffect(() => {
+    const onScroll = () => {
+      const doc = document.documentElement;
+      const max = Math.max(1, doc.scrollHeight - window.innerHeight);
+      setScrollPct(Math.min(100, Math.round((window.scrollY / max) * 100)));
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
+
+    const revealObserver = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("is-visible");
+          }
+        });
+      },
+      { threshold: 0.08 }
+    );
+
+    document.querySelectorAll(".reveal-section").forEach((el) => {
+      revealObserver.observe(el);
+    });
+
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      revealObserver.disconnect();
+    };
+  }, []);
 
   useEffect(() => {
     const observer = new IntersectionObserver(
@@ -144,8 +223,54 @@ export function LandingPage() {
   const plannedByNow = 55000;
   const aheadDelta = goalSaved - plannedByNow;
 
+  const handleSaveSandboxToApp = () => {
+    if (liveParsed.length === 0) return;
+    addEntriesBatch(
+      liveParsed.map((d) => ({
+        type: "expense",
+        amount: d.amount,
+        title: d.title,
+        categoryId: d.categoryId,
+        merchant: d.merchant,
+        accountId: d.accountId,
+        date: d.date,
+        note: "Added from Panam home sandbox",
+      }))
+    );
+    setSaySavedFeedback(true);
+    setTimeout(() => {
+      setSaySavedFeedback(false);
+      router.push("/app/entries");
+    }, 600);
+  };
+
+  const handleAssistantSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = assistantPrompt.trim();
+    if (!q) return;
+    const parsed = parseBatchExpenses(q, state.accounts, state.categories);
+    let answer: string | undefined;
+    if (parsed.length === 0) {
+      if (q.toLowerCase().includes("goa")) {
+        answer = "Your share of the Goa stay was ₹6,000, and the group still owes you ₹13,200.";
+      } else if (q.toLowerCase().includes("left") || q.toLowerCase().includes("budget")) {
+        answer = `You have ₹54,427 left for ${liveCycle.daysLeft} days in your ${liveCycle.label} salary cycle.`;
+      } else {
+        answer = `Looked up your ${liveCycle.label} ledger in Panam: ₹37,885 spent out of ₹92,312 salary.`;
+      }
+    }
+    setCustomAssistantReply({ prompt: q, parsed, answer });
+    setAssistantPrompt("");
+  };
+
   return (
-    <div className="relative min-h-screen bg-[#111111] text-[#f5f3ee]">
+    <div className="relative min-h-screen bg-[#0d0d0e] text-[#f5f3ee]">
+      {/* Live Scroll Progress Bar */}
+      <div
+        aria-hidden="true"
+        className="fixed top-0 left-0 z-[70] h-[2px] bg-gradient-to-r from-[#f97316] via-[#f0c446] to-[#22c55e] transition-all duration-150"
+        style={{ width: `${scrollPct}%` }}
+      />
       <Navbar />
 
       {/* Fixed Left Vertical Timeline Rail (Desktop xl+) */}
@@ -183,44 +308,38 @@ export function LandingPage() {
         {/* ================= HERO ================= */}
         <section
           id="hero"
-          className="relative pt-14 pb-24 sm:pt-20 sm:pb-32 text-center flex flex-col items-center"
+          className="relative pt-14 pb-24 sm:pt-20 sm:pb-32 text-center flex flex-col items-center bg-grid-subtle rounded-b-[48px]"
         >
-          {/* 3D Gold-rimmed ₹ Emblem + Salary Notification */}
-          <div className="relative mb-8 flex items-center justify-center">
-            <div className="relative h-44 w-44 flex items-center justify-center">
-              <div className="absolute inset-4 rounded-full bg-[#F0C446]/10 blur-3xl" />
-              <svg viewBox="0 0 180 180" className="h-44 w-44 drop-shadow-[0_24px_40px_rgba(0,0,0,0.85)]">
-                <defs>
-                  <linearGradient id="goldEdge" x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0%" stopColor="#F8E29B" />
-                    <stop offset="50%" stopColor="#D4A64A" />
-                    <stop offset="100%" stopColor="#7C5E22" />
-                  </linearGradient>
-                  <linearGradient id="obsidianFace" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#262626" />
-                    <stop offset="100%" stopColor="#0D0D0D" />
-                  </linearGradient>
-                </defs>
-                {/* 3D Extruded Rupee Symbol */}
-                <g transform="translate(8,8)">
-                  <path
-                    d="M42 28 H134 V44 H103 C109 51 112 60 112 70 H134 V85 H111 C108 107 90 120 65 122 L118 164 H91 L42 123 V108 H61 C81 108 93 99 96 85 H42 V70 H95 C92 56 80 44 61 44 H42 Z"
-                    fill="#080808"
-                    stroke="#614919"
-                    strokeWidth="2"
-                  />
-                </g>
-                <path
-                  d="M42 28 H134 V44 H103 C109 51 112 60 112 70 H134 V85 H111 C108 107 90 120 65 122 L118 164 H91 L42 123 V108 H61 C81 108 93 99 96 85 H42 V70 H95 C92 56 80 44 61 44 H42 Z"
-                  fill="url(#obsidianFace)"
-                  stroke="url(#goldEdge)"
-                  strokeWidth="2.5"
-                  strokeLinejoin="round"
-                />
-              </svg>
+          {/* Ambient radial glow */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute top-0 left-1/2 -translate-x-1/2 h-80 w-[560px] rounded-full bg-gradient-to-b from-[#f97316]/15 via-[#f0c446]/10 to-transparent blur-3xl"
+          />
+
+          {/* Interactive 3D Mouse-Tilt Neo Emblem + Salary Notification */}
+          <div
+            className="relative mb-8 flex items-center justify-center perspective-[900px]"
+            onMouseMove={(e) => {
+              const rect = e.currentTarget.getBoundingClientRect();
+              const x = (e.clientX - rect.left) / rect.width - 0.5;
+              const y = (e.clientY - rect.top) / rect.height - 0.5;
+              setHeroTilt({ rx: -y * 22, ry: x * 22 });
+            }}
+            onMouseLeave={() => setHeroTilt({ rx: 0, ry: 0 })}
+          >
+            <div
+              className="relative h-44 w-44 flex items-center justify-center transition-transform duration-200 ease-out"
+              style={{
+                transform: `rotateX(${heroTilt.rx}deg) rotateY(${heroTilt.ry}deg)`,
+              }}
+            >
+              <div className="absolute inset-2 rounded-[36px] bg-gradient-to-tr from-[#f97316]/30 via-[#f0c446]/20 to-[#22c55e]/20 blur-2xl" />
+              <div className="relative h-36 w-36 rounded-[36px] border border-white/15 bg-[#151517]/90 p-5 shadow-[0_28px_60px_rgba(0,0,0,0.85)] backdrop-blur-xl flex items-center justify-center">
+                <PanamMark size="xl" className="!h-24 !w-24" />
+              </div>
 
               {/* Floating cream salary alert */}
-              <div className="absolute -right-12 sm:-right-16 top-2 rounded-2xl bg-[#F5F1E8] px-4 py-3 text-left text-[#111111] shadow-2xl border border-white/60 animate-float-slow">
+              <div className="absolute -right-14 sm:-right-20 top-1 rounded-2xl bg-[#F5F1E8] px-4 py-3 text-left text-[#111111] shadow-2xl border border-white/60 animate-float-slow">
                 <div className="flex justify-center text-[#7a756c] mb-0.5">
                   <Mail className="h-3.5 w-3.5" />
                 </div>
@@ -232,19 +351,22 @@ export function LandingPage() {
             </div>
           </div>
 
-          {/* Preview trigger + visits */}
+          {/* Preview trigger + animated visits counter */}
           <div className="mb-6 flex flex-wrap items-center justify-center gap-5 text-xs text-[#9a9892]">
             <button
               type="button"
               onClick={() => setPreviewOpen(true)}
-              className="inline-flex items-center gap-1.5 underline underline-offset-4 decoration-white/30 hover:text-white cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.04] px-3.5 py-1.5 text-[#f5f3ee] hover:bg-white/[0.1] transition-colors cursor-pointer"
             >
-              <Smartphone className="h-3.5 w-3.5" />
+              <Smartphone className="h-3.5 w-3.5 text-[#f97316]" />
               Preview the app
             </button>
             <span className="inline-flex items-center gap-1.5">
-              <Users className="h-3.5 w-3.5 text-[#7a7872]" />
-              <strong className="text-[#f5f3ee] tabular-nums">16,756+</strong> website visits
+              <span className="h-1.5 w-1.5 rounded-full bg-[#22c55e] animate-pulse" />
+              <strong className="text-[#f5f3ee] tabular-nums">
+                {visitsCount.toLocaleString("en-IN")}+
+              </strong>{" "}
+              website visits
             </span>
           </div>
 
@@ -493,87 +615,144 @@ export function LandingPage() {
         </section>
 
         {/* ================= CHAPTER 3: ONE SENTENCE, TWO ENTRIES ================= */}
-        <section id="say-it" className="py-24 sm:py-32">
+        <section id="say-it" className="reveal-section py-24 sm:py-32">
           <div className="grid grid-cols-1 lg:grid-cols-12 items-center gap-12">
             <div className="lg:col-span-7 space-y-6">
               <div className="flex items-center gap-2 text-xs text-[#8b8984]">
                 <span className="h-px w-6 bg-white/30" />
                 <span>Day 17</span>
-                <span className="text-[#f5f3ee]">The ride home</span>
+                <span className="text-[#f5f3ee]">The ride home · Live JS Sandbox</span>
               </div>
               <h2 className="font-serif-display text-5xl sm:text-6xl leading-[0.98]">
                 One sentence, two entries.
               </h2>
               <p className="max-w-md text-sm sm:text-base leading-relaxed text-[#9a9892]">
                 “Dinner 840, auto 120.” Say it or type it, even in Hinglish.
-                Check both expenses before you save.
+                Try typing your own sentence right inside the phone preview.
               </p>
-              <div className="flex items-center gap-6 pt-4">
-                <BiryaniSticker className="w-32 h-28" />
-                <AutoSticker className="w-32 h-28" />
+              <div className="flex flex-wrap gap-2">
+                {[
+                  "Dinner 840, auto 120",
+                  "Chai bees rupaye, kal metro 60 from cash",
+                  "Swiggy 486, kirana 650",
+                ].map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setSayInput(preset)}
+                    className={`rounded-full border px-3 py-1.5 text-xs transition-colors cursor-pointer ${
+                      sayInput === preset
+                        ? "border-[#f97316] bg-[#f97316]/15 text-[#f5f3ee]"
+                        : "border-white/10 bg-white/[0.03] text-[#9a9892] hover:text-white"
+                    }`}
+                  >
+                    {preset}
+                  </button>
+                ))}
+              </div>
+              <div className="flex items-center gap-6 pt-2">
+                <BiryaniSticker className="w-28 h-24" />
+                <AutoSticker className="w-28 h-24" />
               </div>
             </div>
 
             <div className="lg:col-span-5 flex justify-center">
-              <div className="w-[295px] rounded-[42px] border-[3.5px] border-[#2d2d2d] bg-[#121212] p-4 shadow-2xl space-y-4">
+              <div className="w-[305px] rounded-[42px] border-[3.5px] border-[#2d2d2d] bg-[#121214] p-4 shadow-[0_24px_70px_rgba(0,0,0,0.75)] space-y-4">
                 <div className="flex items-center justify-between text-xs text-[#8b8984]">
-                  <span>✕</span>
+                  <span className="inline-flex items-center gap-1 text-[#f97316]">
+                    <Sparkles className="h-3 w-3" /> Live
+                  </span>
                   <span className="text-[#f5f3ee] font-medium">Review entries</span>
-                  <span>↻</span>
+                  <button
+                    type="button"
+                    onClick={() => setSayInput("Dinner 840, auto 120")}
+                    className="hover:text-white cursor-pointer"
+                    title="Reset sample"
+                  >
+                    ↻
+                  </button>
                 </div>
                 <div>
-                  <div className="text-[11px] text-[#8b8984]">What you said</div>
-                  <div className="text-lg font-medium text-[#f5f3ee]">
-                    Dinner 840, auto 120
-                  </div>
+                  <label className="text-[11px] text-[#8b8984] block mb-1">
+                    Type in English or Hinglish
+                  </label>
+                  <input
+                    type="text"
+                    value={sayInput}
+                    onChange={(e) => setSayInput(e.target.value)}
+                    placeholder="e.g. Chai 20, auto 120"
+                    className="w-full rounded-xl border border-white/15 bg-[#1b1b1e] px-3 py-2 text-sm text-[#f5f3ee] focus:border-[#f97316] focus:outline-none"
+                  />
                 </div>
-                <div className="rounded-2xl bg-[#1a1a1a] p-3.5 border border-white/[0.06] space-y-3">
-                  <div>
-                    <div className="text-sm font-semibold">Found 2 entries</div>
-                    <div className="text-[11px] text-[#8b8984]">Cash</div>
+                <div className="rounded-2xl bg-[#1a1a1d] p-3.5 border border-white/[0.06] space-y-3 min-h-[140px]">
+                  <div className="flex items-center justify-between">
+                    <div className="text-sm font-semibold">
+                      Found {liveParsed.length}{" "}
+                      {liveParsed.length === 1 ? "entry" : "entries"}
+                    </div>
+                    <div className="text-[10px] text-[#22c55e]">Parsed live</div>
                   </div>
-                  <div className="flex items-center justify-between border-t border-white/[0.06] pt-2.5 text-xs">
-                    <div className="flex items-center gap-2">
-                      <CategoryIcon iconName="Coffee" color="#F97316" size="sm" />
-                      <div>
-                        <div className="font-medium">Dinner</div>
-                        <div className="text-[10px] text-[#8b8984]">Food, Today</div>
-                      </div>
+                  {liveParsed.length === 0 ? (
+                    <div className="py-4 text-center text-xs text-[#8b8984]">
+                      Add an amount like &ldquo;Chai 20&rdquo; to preview…
                     </div>
-                    <div className="flex items-center gap-2">
-                      <span className="tabular-nums">₹840</span>
-                      <span className="h-4 w-4 rounded-full bg-[#f5f3ee] text-[#111111] inline-flex items-center justify-center">
-                        <Check className="h-2.5 w-2.5" />
-                      </span>
-                    </div>
-                  </div>
-                  <div className="flex items-center justify-between border-t border-white/[0.06] pt-2.5 text-xs">
-                    <div className="flex items-center gap-2">
-                      <CategoryIcon iconName="Car" color="#22C55E" size="sm" />
-                      <div>
-                        <div className="font-medium">Auto</div>
-                        <div className="text-[10px] text-[#8b8984]">Today</div>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="tabular-nums">₹120</span>
-                      <span className="h-4 w-4 rounded-full bg-[#f5f3ee] text-[#111111] inline-flex items-center justify-center">
-                        <Check className="h-2.5 w-2.5" />
-                      </span>
-                    </div>
-                  </div>
+                  ) : (
+                    liveParsed.slice(0, 4).map((item) => {
+                      const cat = state.categories.find((c) => c.id === item.categoryId);
+                      const acc = state.accounts.find((a) => a.id === item.accountId);
+                      return (
+                        <div
+                          key={item.id}
+                          className="flex items-center justify-between border-t border-white/[0.06] pt-2.5 text-xs"
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <CategoryIcon
+                              iconName={cat?.icon ?? "Receipt"}
+                              color={cat?.color}
+                              brand={item.merchant || cat?.brand}
+                              size="sm"
+                            />
+                            <div className="min-w-0">
+                              <div className="font-medium truncate">{item.title}</div>
+                              <div className="text-[10px] text-[#8b8984] truncate">
+                                {cat?.name ?? "Other"} · {acc?.name ?? "Everyday"}
+                              </div>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <span className="tabular-nums font-medium">
+                              ₹{item.amount.toLocaleString("en-IN")}
+                            </span>
+                            <span className="h-4 w-4 rounded-full bg-[#f5f3ee] text-[#111111] inline-flex items-center justify-center">
+                              <Check className="h-2.5 w-2.5" />
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
                 </div>
-                <div className="flex items-center justify-between pt-8 border-t border-white/10">
+                <div className="flex items-center justify-between pt-3 border-t border-white/10">
                   <div>
-                    <div className="text-lg font-bold tabular-nums">₹960</div>
-                    <div className="text-[10px] text-[#8b8984]">2 expenses</div>
+                    <div className="text-lg font-bold tabular-nums">
+                      ₹
+                      {liveParsed
+                        .reduce((s, i) => s + i.amount, 0)
+                        .toLocaleString("en-IN")}
+                    </div>
+                    <div className="text-[10px] text-[#8b8984]">
+                      {liveParsed.length}{" "}
+                      {liveParsed.length === 1 ? "expense" : "expenses"}
+                    </div>
                   </div>
-                  <Link
-                    href="/app?modal=say"
-                    className="rounded-full bg-[#f97316] px-5 py-2 text-xs font-semibold text-[#111111] hover:bg-[#fb923c]"
+                  <button
+                    type="button"
+                    disabled={liveParsed.length === 0}
+                    onClick={handleSaveSandboxToApp}
+                    className="rounded-full bg-[#f97316] px-4 py-2 text-xs font-semibold text-[#111111] hover:bg-[#fb923c] disabled:opacity-40 cursor-pointer"
                   >
-                    Save ✓
-                  </Link>
+                    {saySavedFeedback ? "Saved! Opening…" : "Save to Web App ✓"}
+                  </button>
                 </div>
               </div>
             </div>
@@ -738,21 +917,61 @@ export function LandingPage() {
         </section>
 
         {/* ================= CHAPTER 5: SALARY MONTH & WHERE IT WENT ================= */}
-        <section id="salary-month" className="py-24 sm:py-32 space-y-20">
+        <section id="salary-month" className="reveal-section py-24 sm:py-32 space-y-20">
           <div className="max-w-3xl space-y-6">
             <div className="flex items-center gap-2 text-xs text-[#8b8984]">
               <span className="h-px w-6 bg-white/30" />
-              <span>Day 17 of 31</span>
-              <span className="text-[#f5f3ee]">14 days to go</span>
+              <span>Day {liveCycle.elapsedDays} of {liveCycle.totalDays}</span>
+              <span className="text-[#f5f3ee]">{liveCycle.daysLeft} days to go</span>
             </div>
             <h2 className="font-serif-display text-5xl sm:text-6xl leading-[0.98]">
               Your month starts on salary day.
             </h2>
             <p className="max-w-xl text-sm sm:text-base leading-relaxed text-[#9a9892]">
-              Paid on the 25th? Your month runs 25 Oct to 24 Nov, and every total
-              follows it.
+              Pick your payday below—your cycle runs{" "}
+              <strong className="text-[#f5f3ee]">{liveCycle.label}</strong>, and every
+              chart, bill, and daily allowance recalculates automatically.
             </p>
-            <div className="grid grid-cols-3 gap-4 pt-4 max-w-lg">
+
+            {/* Interactive Salary Day Selector */}
+            <div className="glass-card rounded-2xl p-4 max-w-xl space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="text-[#8b8984]">Try your salary day:</span>
+                <div className="flex items-center gap-1.5">
+                  {[1, 7, 10, 25].map((day) => (
+                    <button
+                      key={day}
+                      type="button"
+                      onClick={() => setDemoSalaryDay(day)}
+                      className={`rounded-full px-3 py-1 font-medium cursor-pointer transition-colors ${
+                        demoSalaryDay === day
+                          ? "bg-[#f97316] text-[#111111]"
+                          : "bg-white/5 text-[#d6d4ce] hover:bg-white/10"
+                      }`}
+                    >
+                      {day}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <input
+                type="range"
+                min={1}
+                max={31}
+                value={demoSalaryDay}
+                onChange={(e) => setDemoSalaryDay(Number(e.target.value))}
+                className="w-full accent-[#f97316] cursor-pointer"
+                aria-label="Select salary day"
+              />
+              <div className="flex items-center justify-between text-xs text-[#9a9892]">
+                <span>Active cycle: <strong className="text-[#f5f3ee]">{liveCycle.label}</strong></span>
+                <span className="tabular-nums text-[#22c55e]">
+                  Safe daily budget: {formatINR(Math.round(54427 / Math.max(1, liveCycle.daysLeft)))}/day
+                </span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-4 pt-2 max-w-lg">
               <div>
                 <div className="text-xs text-[#8b8984]">In</div>
                 <div className="text-2xl font-bold tabular-nums text-[#22c55e]">₹92,312</div>
@@ -769,13 +988,19 @@ export function LandingPage() {
             {/* Timeline bar */}
             <div className="pt-2 space-y-2 max-w-xl">
               <div className="h-2 rounded-full bg-white/10 overflow-hidden flex">
-                <div className="h-full w-[55%] bg-[#f97316]" />
+                <div
+                  className="h-full bg-[#f97316] transition-all duration-300"
+                  style={{
+                    width: `${Math.round((liveCycle.elapsedDays / liveCycle.totalDays) * 100)}%`,
+                  }}
+                />
               </div>
               <div className="flex justify-between text-[11px] text-[#8b8984]">
-                <span>25 Oct · Salary day</span>
-                <span>1 Nov</span>
-                <span className="text-[#f5f3ee] font-medium">Today (Day 17)</span>
-                <span>24 Nov</span>
+                <span>Day {demoSalaryDay} · Salary day</span>
+                <span className="text-[#f5f3ee] font-medium">
+                  Today (Day {liveCycle.elapsedDays} of {liveCycle.totalDays})
+                </span>
+                <span>Next payday</span>
               </div>
             </div>
           </div>
@@ -1055,6 +1280,53 @@ export function LandingPage() {
                     <strong className="text-[#22c55e]">₹13,200</strong>.
                   </p>
                 </div>
+
+                {customAssistantReply && (
+                  <div className="space-y-2.5 border-t border-white/[0.08] pt-3">
+                    <div className="flex justify-end">
+                      <div className="rounded-2xl bg-[#27272a] px-4 py-2 text-xs text-[#f5f3ee]">
+                        {customAssistantReply.prompt}
+                      </div>
+                    </div>
+                    {customAssistantReply.parsed.length > 0 ? (
+                      <div className="rounded-2xl border border-[#f97316]/30 bg-[#1e1e22] p-3 text-xs space-y-2">
+                        <div className="text-[#f97316] font-medium">
+                          Panam parsed {customAssistantReply.parsed.length} entries:
+                        </div>
+                        {customAssistantReply.parsed.map((p) => (
+                          <div key={p.id} className="flex justify-between">
+                            <span>{p.title}</span>
+                            <span className="tabular-nums">−₹{p.amount}</span>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="text-xs text-[#d6d4ce]">
+                        {customAssistantReply.answer}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <form
+                  onSubmit={handleAssistantSubmit}
+                  className="flex items-center gap-2 rounded-full border border-white/10 bg-[#111113] px-3.5 py-1.5"
+                >
+                  <input
+                    type="text"
+                    value={assistantPrompt}
+                    onChange={(e) => setAssistantPrompt(e.target.value)}
+                    placeholder={`Ask ${activeAssistant} (e.g. "samosa 40" or "how much left?")`}
+                    className="flex-1 bg-transparent text-xs text-[#f5f3ee] placeholder:text-[#6c6a65] focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    className="h-7 w-7 rounded-full bg-[#f97316] text-[#111111] inline-flex items-center justify-center cursor-pointer hover:bg-[#fb923c]"
+                    aria-label="Send prompt"
+                  >
+                    <Send className="h-3.5 w-3.5" />
+                  </button>
+                </form>
               </div>
             </div>
           </div>
@@ -1274,7 +1546,7 @@ export function LandingPage() {
             ].map((item) => (
               <div
                 key={item.title}
-                className="rounded-3xl border border-white/[0.08] bg-[#161616] p-6 space-y-3"
+                className="glass-card rounded-3xl p-6 space-y-3"
               >
                 <item.icon className="h-5 w-5 text-[#f97316]" />
                 <h3 className="text-lg font-semibold text-[#f5f3ee]">{item.title}</h3>

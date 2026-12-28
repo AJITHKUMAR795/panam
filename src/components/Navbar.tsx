@@ -49,6 +49,7 @@ export function Navbar() {
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [coffeeOpen, setCoffeeOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
   const navRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -57,17 +58,33 @@ export function Navbar() {
         setOpenMenu(null);
       }
     }
+    function handleScroll() {
+      setScrolled(window.scrollY > 24);
+    }
     document.addEventListener("mousedown", handleOutside);
-    return () => document.removeEventListener("mousedown", handleOutside);
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    handleScroll();
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      window.removeEventListener("scroll", handleScroll);
+    };
   }, []);
 
   return (
     <>
       <header
         ref={navRef}
-        className="sticky top-0 z-50 border-b border-white/[0.06] bg-[#111111]/88 backdrop-blur-xl"
+        className={`sticky top-0 z-50 transition-all duration-300 ${
+          scrolled ? "pt-2.5 px-3 sm:px-6" : ""
+        }`}
       >
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+        <div
+          className={`mx-auto flex h-15 max-w-7xl items-center justify-between px-4 sm:px-6 transition-all duration-300 ${
+            scrolled
+              ? "rounded-full border border-white/12 bg-[#141416]/85 backdrop-blur-2xl shadow-[0_14px_40px_rgba(0,0,0,0.55)]"
+              : "border-b border-white/[0.06] bg-[#0d0d0e]/85 backdrop-blur-xl"
+          }`}
+        >
           {/* Left Logo */}
           <div className="flex items-center gap-8">
             <PanamLogo />

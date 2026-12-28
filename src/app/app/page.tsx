@@ -160,8 +160,11 @@ export default function AppDashboardPage() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search entries, merchants, notes…"
-              className="w-full rounded-full border border-white/[0.08] bg-[#181818] pl-10 pr-4 py-2 text-sm text-[#f5f3ee] placeholder:text-[#6c6a65] focus:outline-none focus:border-white/25"
+              className="w-full rounded-full border border-white/[0.08] bg-[#161618] pl-10 pr-16 py-2 text-sm text-[#f5f3ee] placeholder:text-[#6c6a65] focus:outline-none focus:border-[#f97316]/50"
             />
+            <span className="hidden sm:inline-flex absolute right-3 top-1/2 -translate-y-1/2 rounded-md border border-white/10 bg-white/5 px-1.5 py-0.5 text-[10px] font-mono text-[#8b8984]">
+              ⌘K
+            </span>
           </div>
           <div className="flex items-center gap-2">
             <button
@@ -185,7 +188,7 @@ export default function AppDashboardPage() {
           {/* LEFT / MAIN COLUMN */}
           <div className="lg:col-span-7 space-y-6">
             {/* Salary Cycle Summary Card */}
-            <div className="rounded-3xl border border-white/[0.08] bg-[#161616] p-6 space-y-5">
+            <div className="glass-card rounded-3xl p-6 space-y-5">
               <div className="flex items-center justify-between">
                 <div className="inline-flex items-center gap-2 text-xs text-[#9a9892]">
                   <span>Balance</span>

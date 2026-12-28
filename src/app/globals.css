@@ -4,14 +4,14 @@
   --font-serif: "Instrument Serif", Georgia, serif;
   --font-sans: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-hand: "Kalam", cursive;
-  --bg-canvas: #111111;
-  --bg-surface: #181818;
-  --bg-elevated: #212121;
-  --bg-card: #171717;
-  --border-hairline: rgba(255, 255, 255, 0.09);
+  --bg-canvas: #0d0d0e;
+  --bg-surface: #151517;
+  --bg-elevated: #1e1e22;
+  --bg-card: #161618;
+  --border-hairline: rgba(255, 255, 255, 0.08);
   --border-strong: rgba(255, 255, 255, 0.16);
   --text-primary: #f5f3ee;
-  --text-secondary: #9a9892;
+  --text-secondary: #9c9a94;
   --text-muted: #6c6a65;
   --accent-orange: #f97316;
   --accent-gold: #f0c446;
@@ -46,6 +46,38 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* Subtle dot-grid backdrop for hero / bento surfaces */
+.bg-grid-subtle {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+/* Glassmorphic bento surface with smooth hover glow */
+.glass-card {
+  background: linear-gradient(180deg, rgba(28, 28, 31, 0.86) 0%, rgba(18, 18, 20, 0.94) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(18px);
+  transition: border-color 0.25s ease, transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.glass-card:hover {
+  border-color: rgba(249, 115, 22, 0.28);
+  box-shadow: 0 18px 40px -20px rgba(249, 115, 22, 0.18);
+}
+
+/* Scroll reveal transition */
+.reveal-section {
+  opacity: 0;
+  transform: translateY(20px);
+  transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.reveal-section.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
 /* Custom subtle scrollbars */
 ::-webkit-scrollbar {
   width: 8px;
@@ -53,21 +85,21 @@ body {
 }
 
 ::-webkit-scrollbar-track {
-  background: #111111;
+  background: #0d0d0e;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #2b2b2b;
+  background: #2b2b2f;
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #3d3d3d;
+  background: #3d3d42;
 }
 
 /* Sticker white cut-out outline */
 .sticker-cutout {
-  filter: drop-shadow(0 12px 28px rgba(0, 0, 0, 0.65));
+  filter: drop-shadow(0 14px 30px rgba(0, 0, 0, 0.7));
 }
 
 @keyframes floatSlow {
