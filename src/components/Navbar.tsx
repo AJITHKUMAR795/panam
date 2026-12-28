@@ -13,6 +13,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { PanamLogo } from "./PanamLogo";
+import { BuyCoffeeModal } from "./BuyCoffeeModal";
 import { usePanam } from "@/lib/store";
 
 const FEATURE_LINKS = [
@@ -305,65 +306,7 @@ export function Navbar() {
         )}
       </header>
 
-      {/* Buy me a coffee modal */}
-      {coffeeOpen && (
-        <div
-          className="fixed inset-0 z-[80] flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
-          onClick={() => setCoffeeOpen(false)}
-        >
-          <div
-            className="w-full max-w-md rounded-3xl border border-white/10 bg-[#181818] p-6 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between">
-              <div className="inline-flex items-center gap-2 rounded-full bg-[#F0C446]/15 px-3 py-1 text-xs font-medium text-[#F0C446]">
-                <Coffee className="h-3.5 w-3.5" />
-                Support Panam
-              </div>
-              <button
-                type="button"
-                onClick={() => setCoffeeOpen(false)}
-                className="rounded-full p-1.5 text-[#9a9892] hover:bg-white/10 hover:text-white"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <h3 className="mt-4 font-serif-display text-3xl text-[#f5f3ee]">
-              Keep Panam calm and ad-free.
-            </h3>
-            <p className="mt-2 text-sm leading-relaxed text-[#9a9892]">
-              Panam has no ads, no trackers, and no paywalled bill splits. Every
-              chai or filter coffee helps keep sync servers running during early access.
-            </p>
-            <div className="mt-5 grid grid-cols-3 gap-2">
-              {[
-                { label: "Filter coffee", amt: "₹99" },
-                { label: "Masala chai ×5", amt: "₹199" },
-                { label: "Biryani treat", amt: "₹499" },
-              ].map((tier) => (
-                <Link
-                  key={tier.label}
-                  href="/app"
-                  onClick={() => setCoffeeOpen(false)}
-                  className="rounded-2xl border border-white/10 bg-white/[0.03] p-3 text-center hover:border-[#F0C446]/50 hover:bg-[#F0C446]/10 transition-colors"
-                >
-                  <div className="text-lg font-semibold text-[#F0C446]">{tier.amt}</div>
-                  <div className="mt-0.5 text-[11px] text-[#9a9892]">{tier.label}</div>
-                </Link>
-              ))}
-            </div>
-            <div className="mt-5 flex justify-end">
-              <button
-                type="button"
-                onClick={() => setCoffeeOpen(false)}
-                className="rounded-full bg-[#f5f3ee] px-5 py-2 text-xs font-medium text-[#111111] hover:bg-white"
-              >
-                Done
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <BuyCoffeeModal open={coffeeOpen} onClose={() => setCoffeeOpen(false)} />
     </>
   );
 }

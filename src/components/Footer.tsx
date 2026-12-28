@@ -1,12 +1,16 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
-import { ArrowUp, Mail, Smartphone, Globe, Download, ArrowUpRight } from "lucide-react";
+import { ArrowUp, Mail, Smartphone, Globe, Download, ArrowUpRight, Coffee } from "lucide-react";
 import { PanamLogo } from "./PanamLogo";
+import { BuyCoffeeModal } from "./BuyCoffeeModal";
 
 export function Footer() {
+  const [coffeeOpen, setCoffeeOpen] = useState(false);
+
   return (
+    <>
     <footer className="relative overflow-hidden border-t border-white/[0.08] bg-[#111111] pt-16 pb-10">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 gap-12 lg:grid-cols-12">
@@ -31,6 +35,13 @@ export function Footer() {
               >
                 Open the web app <ArrowUpRight className="h-3.5 w-3.5" />
               </Link>
+              <button
+                type="button"
+                onClick={() => setCoffeeOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#F0C446] px-3.5 py-2 text-xs font-medium text-[#111111] hover:bg-[#f5cf60] transition-colors cursor-pointer"
+              >
+                <Coffee className="h-3.5 w-3.5" /> Buy me a coffee
+              </button>
             </div>
             <div className="flex flex-wrap items-center gap-3 text-xs text-[#7a7872]">
               <span>Runs on</span>
@@ -125,5 +136,7 @@ export function Footer() {
         </div>
       </div>
     </footer>
+    <BuyCoffeeModal open={coffeeOpen} onClose={() => setCoffeeOpen(false)} />
+    </>
   );
 }
