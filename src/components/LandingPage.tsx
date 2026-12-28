@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -18,8 +18,6 @@ import {
   Users,
   BarChart3,
   Search,
-  ShieldCheck,
-  Lock,
   Monitor,
   Send,
   Sparkles,
@@ -33,13 +31,21 @@ import { PanamMark } from "./PanamLogo";
 import { usePanam } from "@/lib/store";
 import { parseBatchExpenses } from "@/lib/nlp";
 import { getSalaryCycle, formatINR } from "@/lib/format";
+import { useSectionProgress } from "@/hooks/useSectionProgress";
+import {
+  ElectricityReceipt,
+  TrainTicketSticker,
+  RentReceiptSticker,
+  BiryaniReceiptSticker,
+  GroceryNotepadSticker,
+  PaidGreenBadge,
+} from "./ScrollReceipts";
 import {
   ChaiSticker,
   BiryaniSticker,
   AutoSticker,
   TicketSticker,
   BoardingPassSticker,
-  CalendarTearSticker,
   PiggyBankSticker,
   LaptopSticker,
   OrangeCatMascot,
@@ -133,6 +139,17 @@ export function LandingPage() {
   const [cursorPos, setCursorPos] = useState({ x: 50, y: 20 });
   const [barsVisible, setBarsVisible] = useState(false);
   const [heroTilt, setHeroTilt] = useState({ rx: 0, ry: 0 });
+
+  // Refs & deterministic 0..1 scroll-scrubbing progress for sticky chapters
+  const addsUpRef = useRef<HTMLElement>(null);
+  const groupsRef = useRef<HTMLElement>(null);
+  const recurringRef = useRef<HTMLElement>(null);
+  const privacyRef = useRef<HTMLElement>(null);
+
+  const addsProgress = useSectionProgress(addsUpRef);
+  const groupsProgress = useSectionProgress(groupsRef);
+  const recProgress = useSectionProgress(recurringRef);
+  const privProgress = useSectionProgress(privacyRef);
   const [visitsCount, setVisitsCount] = useState(15420);
   const [sayInput, setSayInput] = useState("Dinner 840, auto 120");
   const [saySavedFeedback, setSaySavedFeedback] = useState(false);
@@ -254,6 +271,28 @@ export function LandingPage() {
   const plannedByNow = 55000;
   const aheadDelta = goalSaved - plannedByNow;
 
+  // Dynamic Day rail interpolation inside Chapter 1 ("It adds up" Days 2..16 -> Day 17)
+  const displayDay =
+    activeStep.id === "adds-up"
+      ? String(Math.min(17, Math.max(2, Math.round(2 + addsProgress * 15))))
+      : activeStep.day;
+  const displayLabel =
+    activeStep.id === "adds-up"
+      ? addsProgress < 0.2
+        ? "Chai at four"
+        : addsProgress < 0.38
+        ? "An auto home"
+        : addsProgress < 0.56
+        ? "Rent on the 5th"
+        : addsProgress < 0.72
+        ? "Groceries"
+        : "Today"
+      : activeStep.label;
+  const displayTick =
+    activeStep.id === "adds-up"
+      ? Math.round(1 + addsProgress * 13)
+      : activeStep.tickIndex;
+
   const handleSaveSandboxToApp = () => {
     if (liveParsed.length === 0) return;
     addEntriesBatch(
@@ -328,11 +367,11 @@ export function LandingPage() {
       >
         <div className="text-[11px] text-[#7a7872]">Day</div>
         <div className="font-serif-display text-4xl leading-none text-[#f5f3ee] tabular-nums">
-          {activeStep.day}
+          {displayDay}
         </div>
         <div className="my-2 flex flex-col gap-[4px]">
           {Array.from({ length: 32 }).map((_, idx) => {
-            const isActive = idx === activeStep.tickIndex;
+            const isActive = idx === displayTick;
             const matchedStep = TIMELINE_STEPS.find((s) => s.tickIndex === idx);
             return (
               <button
@@ -373,7 +412,7 @@ export function LandingPage() {
           })}
         </div>
         <div className="max-w-[110px] text-[11px] leading-tight text-[#8b8984]">
-          {activeStep.label}
+          {displayLabel}
         </div>
       </aside>
 
@@ -517,120 +556,174 @@ export function LandingPage() {
           </div>
         </div>
 
-        {/* ================= CHAPTER 1: IT ADDS UP / PANAM SORTS IT ================= */}
-        <section id="adds-up" className="reveal-section py-24 sm:py-32">
-          <div className="grid grid-cols-1 lg:grid-cols-12 items-center gap-12">
-            <div className="lg:col-span-4 space-y-4">
-              <div className="flex items-center gap-2 text-xs text-[#8b8984]">
+        {/* ================= CHAPTER 1 (STICKY SCROLL STAGE): IT ADDS UP -> PANAM SORTS IT ================= */}
+        <section
+          id="adds-up"
+          ref={addsUpRef}
+          className="relative min-h-[210vh] py-16 sm:py-20"
+        >
+          <div className="sticky top-20 min-h-[78vh] flex flex-col justify-center overflow-hidden">
+            {/* Phase A (p < 0.56): "It adds up." centered + piling receipts */}
+            <div
+              className="text-center space-y-3 transition-all duration-300"
+              style={{
+                opacity: addsProgress < 0.56 ? 1 : Math.max(0, 1 - (addsProgress - 0.56) * 6),
+                transform: `translateY(${addsProgress < 0.56 ? 0 : -24}px)`,
+                pointerEvents: addsProgress < 0.56 ? "auto" : "none",
+              }}
+            >
+              <div className="inline-flex items-center gap-2 text-xs text-[#8b8984]">
                 <span className="h-px w-6 bg-white/30" />
-                <span>Day 17</span>
-                <span className="text-[#f5f3ee]">Today</span>
+                <span>Days 2 to 16</span>
+                <span className="text-[#f5f3ee]">The first two weeks</span>
               </div>
-              <h2 className="font-serif-display text-5xl sm:text-6xl leading-[0.98]">
+              <h2 className="font-serif-display text-5xl sm:text-7xl leading-[0.95]">
                 It adds up.
-                <br />
-                <span className="text-[#9a9892]">Panam sorts it.</span>
               </h2>
-              <p className="text-sm sm:text-base leading-relaxed text-[#9a9892]">
-                Chai at four. An auto home. Rent on the 5th. Every bill lands in
-                your salary month. One number tells you where you stand.
+              <p className="text-sm sm:text-base text-[#9a9892]">
+                Chai at four. An auto home. Rent on the 5th.
               </p>
             </div>
 
-            {/* Center Phone Mockup */}
-            <div className="lg:col-span-4 flex justify-center relative">
-              {/* Floating stickers around phone with scroll parallax */}
-              <div
-                className="hidden sm:block absolute -left-16 -top-8 scale-75 opacity-90 transition-transform duration-150"
-                style={{
-                  transform: `translateY(${((scrollYPos - 550) * -0.05).toFixed(1)}px) rotate(${(-12 + scrollSpeed * 0.15).toFixed(1)}deg) scale(0.75)`,
-                }}
-              >
-                <ChaiSticker />
-              </div>
-              <div
-                className="hidden sm:block absolute -right-14 -bottom-6 scale-75 opacity-90 transition-transform duration-150"
-                style={{
-                  transform: `translateY(${((scrollYPos - 550) * 0.05).toFixed(1)}px) rotate(${(-scrollSpeed * 0.12).toFixed(1)}deg) scale(0.75)`,
-                }}
-              >
-                <TicketSticker />
-              </div>
+            {/* Receipt & Sticker Pile-Up Stage */}
+            <div className="relative mt-6 min-h-[420px] flex items-center justify-center">
+              {/* Piled receipts appearing sequentially from p=0.05..0.52 and tucking behind phone at p=0.58..0.85 */}
+              {[
+                { thr: 0.05, pos: "-translate-x-52 translate-y-12", comp: <ElectricityReceipt /> },
+                { thr: 0.12, pos: "-translate-x-8 -translate-y-14", comp: <BoardingPassSticker /> },
+                { thr: 0.19, pos: "-translate-x-16 translate-y-8", comp: <TrainTicketSticker /> },
+                { thr: 0.26, pos: "translate-x-48 translate-y-10", comp: <RentReceiptSticker /> },
+                { thr: 0.33, pos: "-translate-x-36 translate-y-2", comp: <BiryaniReceiptSticker /> },
+                { thr: 0.40, pos: "translate-x-16 -translate-y-2", comp: <GroceryNotepadSticker /> },
+                { thr: 0.46, pos: "-translate-x-64 translate-y-16", comp: <ChaiSticker /> },
+                { thr: 0.50, pos: "translate-x-44 -translate-y-6", comp: <TicketSticker /> },
+                { thr: 0.53, pos: "translate-x-64 translate-y-16", comp: <AutoSticker className="w-28 h-24" /> },
+              ].map((item, idx) => {
+                const entered = addsProgress >= item.thr;
+                const tucked = addsProgress >= 0.62;
+                return (
+                  <div
+                    key={idx}
+                    className={`hidden md:block absolute transition-all duration-500 ease-out ${item.pos}`}
+                    style={{
+                      opacity: tucked ? 0 : entered ? 1 : 0,
+                      transform: tucked
+                        ? "scale(0.55) translateY(30px)"
+                        : entered
+                        ? "scale(1) translateY(0px)"
+                        : "scale(0.8) translateY(60px)",
+                    }}
+                  >
+                    {item.comp}
+                  </div>
+                );
+              })}
 
-              <div className="w-[290px] rounded-[42px] border-[3.5px] border-[#2d2d2d] bg-[#121212] p-3.5 shadow-2xl">
-                <div className="flex items-center justify-between px-3 pb-2 text-[10px] text-[#d6d4ce]">
-                  <span>9:41</span>
-                  <div className="h-4 w-20 rounded-full bg-black" />
-                  <span>5G</span>
+              {/* Phase B (p >= 0.54): iPhone glides up + "Panam sorts it." + ₹37,885 */}
+              <div
+                className="w-full grid grid-cols-1 lg:grid-cols-12 items-center gap-8 transition-all duration-500 ease-out"
+                style={{
+                  opacity: addsProgress >= 0.5 ? Math.min(1, (addsProgress - 0.48) * 3.5) : 0,
+                  transform: `translateY(${Math.max(0, (0.64 - addsProgress) * 140)}px) scale(${Math.min(1, 0.88 + Math.max(0, addsProgress - 0.45) * 0.25)})`,
+                }}
+              >
+                <div className="lg:col-span-4 space-y-4">
+                  <div className="flex items-center gap-2 text-xs text-[#8b8984]">
+                    <span className="h-px w-6 bg-white/30" />
+                    <span>Day 17</span>
+                    <span className="text-[#f5f3ee]">Today</span>
+                  </div>
+                  <h2 className="font-serif-display text-5xl sm:text-6xl leading-[0.98]">
+                    Panam sorts it.
+                  </h2>
+                  <p className="text-sm sm:text-base leading-relaxed text-[#9a9892]">
+                    Every bill lands in your salary month. One number tells you
+                    where you stand.
+                  </p>
                 </div>
-                <div className="space-y-3 px-1">
-                  <div className="flex items-center justify-between text-[11px] text-[#8b8984]">
-                    <span>Balance <strong className="text-white">₹1,56,125</strong></span>
-                    <EyeOff className="h-3.5 w-3.5" />
-                  </div>
-                  <div>
-                    <div className="text-[11px] text-[#8b8984]">Spent in October ⌄</div>
-                    <div className="text-3xl font-bold tabular-nums">₹37,885</div>
-                    <div className="text-[10px] text-[#22c55e]">
-                      ₹2,115 less than this point last month
+
+                {/* Center Phone */}
+                <div className="lg:col-span-4 flex justify-center">
+                  <div className="w-[290px] rounded-[42px] border-[3.5px] border-[#2d2d2d] bg-[#121214] p-3.5 shadow-[0_30px_80px_rgba(0,0,0,0.85)]">
+                    <div className="flex items-center justify-between px-3 pb-2 text-[10px] text-[#d6d4ce]">
+                      <span>9:41</span>
+                      <div className="h-4 w-20 rounded-full bg-black" />
+                      <span>5G</span>
                     </div>
-                  </div>
-                  <div className="flex items-end gap-1 h-16">
-                    {[10, 14, 8, 12, 8, 10, 8, 16, 76, 12, 14, 15, 68, 12, 6, 5, 5, 5, 5].map((h, i) => (
-                      <div
-                        key={i}
-                        className={`flex-1 rounded-full transition-all duration-700 ${
-                          i === 13 ? "bg-[#f97316]" : i < 13 ? "bg-[#f5f3ee]" : "bg-white/15"
-                        }`}
-                        style={{
-                          height: barsVisible ? `${h}%` : "6%",
-                          transitionDelay: `${i * 25}ms`,
-                        }}
-                      />
-                    ))}
-                  </div>
-                  <div className="rounded-2xl bg-[#1b1b1b] p-3 space-y-2.5 border border-white/[0.06]">
-                    <div className="grid grid-cols-2 text-[11px]">
-                      <div>
-                        <div className="text-[#8b8984]">Money in</div>
-                        <div className="font-semibold tabular-nums">₹92,312</div>
-                      </div>
-                      <div>
-                        <div className="text-[#8b8984]">Left for 15 days</div>
-                        <div className="font-semibold tabular-nums">₹54,427</div>
-                      </div>
-                    </div>
-                    <div className="flex items-center justify-between rounded-xl bg-[#f5f3ee] px-2.5 py-2 text-[#111111]">
-                      <div className="flex items-center gap-2">
-                        <span className="h-6 w-6 rounded-md bg-blue-600 text-white inline-flex items-center justify-center">
-                          <Wifi className="h-3.5 w-3.5" />
+                    <div className="space-y-3 px-1">
+                      <div className="flex items-center justify-between text-[11px] text-[#8b8984]">
+                        <span>
+                          Balance <strong className="text-white">₹1,56,125</strong>
                         </span>
-                        <div>
-                          <div className="text-[11px] font-semibold">Did you pay Wi-Fi?</div>
-                          <div className="text-[9px] text-[#555]">₹799, due today</div>
+                        <EyeOff className="h-3.5 w-3.5" />
+                      </div>
+                      <div>
+                        <div className="text-[11px] text-[#8b8984]">Spent in October ⌄</div>
+                        <div className="text-3xl font-bold tabular-nums">₹37,885</div>
+                        <div className="text-[10px] text-[#22c55e]">
+                          ₹2,115 less than this point last month
                         </div>
                       </div>
-                      <span className="text-xs">&rsaquo;</span>
-                    </div>
-                    <div className="flex justify-between text-[11px]">
-                      <span className="text-[#d6d4ce]">Index fund SIP</span>
-                      <span className="tabular-nums">₹25,000</span>
-                    </div>
-                    <div className="flex justify-between text-[11px]">
-                      <span className="text-[#d6d4ce]">Netflix</span>
-                      <span className="tabular-nums">₹649</span>
+                      <div className="flex items-end gap-1 h-16">
+                        {[10, 14, 8, 12, 8, 10, 8, 16, 76, 12, 14, 15, 68, 12, 6, 5, 5, 5, 5].map(
+                          (h, i) => (
+                            <div
+                              key={i}
+                              className={`flex-1 rounded-full transition-all duration-700 ${
+                                i === 13 ? "bg-[#f97316]" : i < 13 ? "bg-[#f5f3ee]" : "bg-white/15"
+                              }`}
+                              style={{
+                                height: addsProgress > 0.55 || barsVisible ? `${h}%` : "6%",
+                                transitionDelay: `${i * 22}ms`,
+                              }}
+                            />
+                          )
+                        )}
+                      </div>
+                      <div className="rounded-2xl bg-[#1b1b1e] p-3 space-y-2.5 border border-white/[0.06]">
+                        <div className="grid grid-cols-2 text-[11px]">
+                          <div>
+                            <div className="text-[#8b8984]">Money in</div>
+                            <div className="font-semibold tabular-nums">₹92,312</div>
+                          </div>
+                          <div>
+                            <div className="text-[#8b8984]">Left for 15 days</div>
+                            <div className="font-semibold tabular-nums">₹54,427</div>
+                          </div>
+                        </div>
+                        <div className="flex items-center justify-between rounded-xl bg-[#f5f3ee] px-2.5 py-2 text-[#111111]">
+                          <div className="flex items-center gap-2">
+                            <span className="h-6 w-6 rounded-md bg-blue-600 text-white inline-flex items-center justify-center">
+                              <Wifi className="h-3.5 w-3.5" />
+                            </span>
+                            <div>
+                              <div className="text-[11px] font-semibold">Did you pay Wi-Fi?</div>
+                              <div className="text-[9px] text-[#555]">₹799, due today</div>
+                            </div>
+                          </div>
+                          <span className="text-xs">&rsaquo;</span>
+                        </div>
+                        <div className="flex justify-between text-[11px]">
+                          <span className="text-[#d6d4ce]">Index fund SIP</span>
+                          <span className="tabular-nums">₹25,000</span>
+                        </div>
+                        <div className="flex justify-between text-[11px]">
+                          <span className="text-[#d6d4ce]">Netflix</span>
+                          <span className="tabular-nums">₹649</span>
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </div>
-              </div>
-            </div>
 
-            <div className="lg:col-span-4 text-left lg:pl-6">
-              <div className="text-4xl sm:text-5xl font-bold tracking-tight text-[#7a7872] tabular-nums">
-                ₹37,885
-              </div>
-              <div className="mt-1 text-sm text-[#8b8984]">
-                out since salary day
+                <div className="lg:col-span-4 text-left lg:pl-6">
+                  <div className="text-4xl sm:text-5xl font-bold tracking-tight text-[#7a7872] tabular-nums">
+                    ₹{Math.round(18000 + 19885 * Math.min(1, Math.max(0, (addsProgress - 0.5) * 3))).toLocaleString("en-IN")}
+                  </div>
+                  <div className="mt-1 text-sm text-[#8b8984]">
+                    out since salary day
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -1104,15 +1197,32 @@ export function LandingPage() {
                 <div className="text-2xl font-bold tabular-nums text-[#f5f3ee]">₹54,427</div>
               </div>
             </div>
-            {/* Timeline bar */}
-            <div className="pt-2 space-y-2 max-w-xl">
-              <div className="h-2 rounded-full bg-white/10 overflow-hidden flex">
-                <div
-                  className="h-full bg-[#f97316] transition-all duration-300"
-                  style={{
-                    width: `${Math.round((liveCycle.elapsedDays / liveCycle.totalDays) * 100)}%`,
-                  }}
-                />
+            {/* 31-Day Circle Track (matching video 00:40) */}
+            <div className="pt-4 space-y-2.5 max-w-2xl">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {Array.from({ length: liveCycle.totalDays }).map((_, idx) => {
+                  const dayNum = idx + 1;
+                  const passed = dayNum <= liveCycle.elapsedDays;
+                  const isToday = dayNum === liveCycle.elapsedDays;
+                  return (
+                    <div key={dayNum} className="relative flex flex-col items-center">
+                      {isToday && (
+                        <span className="absolute -top-6 rounded-md bg-white/15 px-1.5 py-0.5 text-[9px] font-medium text-[#f5f3ee] whitespace-nowrap">
+                          Today
+                        </span>
+                      )}
+                      <span
+                        className={`h-3.5 w-3.5 rounded-full transition-all duration-500 ${
+                          isToday
+                            ? "bg-[#f97316] ring-4 ring-[#f97316]/25 scale-110"
+                            : passed
+                            ? "bg-[#f5f3ee]"
+                            : "bg-white/15"
+                        }`}
+                      />
+                    </div>
+                  );
+                })}
               </div>
               <div className="flex justify-between text-[11px] text-[#8b8984]">
                 <span>Day {demoSalaryDay} · Salary day</span>
@@ -1124,10 +1234,15 @@ export function LandingPage() {
             </div>
           </div>
 
-          <div id="where-it-went" className="max-w-2xl space-y-5 border-t border-white/[0.08] pt-14">
-            <h3 className="font-serif-display text-4xl sm:text-5xl">
-              Rent took almost half.
-            </h3>
+          <div id="where-it-went" className="max-w-3xl space-y-5 border-t border-white/[0.08] pt-14 relative">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <h3 className="font-serif-display text-4xl sm:text-5xl">
+                Rent took almost half.
+              </h3>
+              <div className="hidden sm:block scale-75 -my-4">
+                <RentReceiptSticker />
+              </div>
+            </div>
             <div className="space-y-4">
               {[
                 { label: "Rent", amount: "₹18,000", pct: 48, color: "#f97316" },
@@ -1157,9 +1272,9 @@ export function LandingPage() {
         </section>
 
         {/* ================= CHAPTER 6: GROUPS & UPI SETTLE UP ================= */}
-        <section id="groups" className="py-24 sm:py-32 space-y-16">
+        <section id="groups" ref={groupsRef} className="reveal-section py-24 sm:py-32 space-y-16">
           {/* Split math showcase */}
-          <div className="rounded-3xl border border-white/[0.08] bg-[#161616] p-8 sm:p-10 space-y-6">
+          <div className="glass-card rounded-3xl p-8 sm:p-10 space-y-6">
             <div className="flex flex-wrap items-center gap-6 sm:gap-10">
               <div>
                 <div className="text-xs text-[#8b8984]">You paid for the stay</div>
@@ -1172,7 +1287,7 @@ export function LandingPage() {
               <div>
                 <div className="text-xs text-[#8b8984]">Your month shows</div>
                 <div className="text-3xl sm:text-5xl font-bold tabular-nums text-[#f97316]">
-                  ₹6,000
+                  ₹{Math.round(5200 + 800 * Math.min(1, groupsProgress * 2.2)).toLocaleString("en-IN")}
                 </div>
               </div>
             </div>
@@ -1237,8 +1352,20 @@ export function LandingPage() {
                 </div>
               </div>
 
-              {/* Flat 402 card */}
-              <div className="rounded-3xl border border-white/10 bg-[#151515] p-5 space-y-4">
+              {/* Flat 402 card with scroll-popped Paid badge */}
+              <div className="relative rounded-3xl border border-white/10 bg-[#151517] p-5 space-y-4">
+                <div
+                  className="absolute -right-3 -bottom-4 z-10 transition-all duration-500 ease-out"
+                  style={{
+                    opacity: groupsProgress > 0.2 ? 1 : 0,
+                    transform:
+                      groupsProgress > 0.2
+                        ? "scale(1) rotate(-4deg)"
+                        : "scale(0.6) translateY(16px)",
+                  }}
+                >
+                  <PaidGreenBadge amount="₹1,350" />
+                </div>
                 <div className="flex items-center gap-2.5">
                   <span className="h-9 w-9 rounded-xl bg-white/10 inline-flex items-center justify-center text-lg">
                     🏠
@@ -1454,53 +1581,93 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* ================= CHAPTER 8: RECURRING BILLS ================= */}
-        <section id="recurring" className="py-24 sm:py-32">
-          <div className="grid grid-cols-1 lg:grid-cols-12 items-center gap-12">
+        {/* ================= CHAPTER 8 (STICKY SCROLL): RECURRING BILLS & CALENDAR STAMP ================= */}
+        <section id="recurring" ref={recurringRef} className="relative min-h-[165vh] py-20">
+          <div className="sticky top-24 grid grid-cols-1 lg:grid-cols-12 items-center gap-12">
             <div className="lg:col-span-5 flex justify-center">
-              <div className="w-[295px] rounded-[42px] border-[3.5px] border-[#2d2d2d] bg-[#121212] p-4 shadow-2xl space-y-3">
-                <div className="text-xs text-[#8b8984]">Recurring payments</div>
-                <div className="text-3xl font-bold tabular-nums">₹46,313</div>
-                <div className="text-[11px] text-[#8b8984]">
-                  Estimated: ₹1,423 subscriptions, ₹44,890 bills
-                </div>
-                <div className="inline-flex rounded-full bg-white/10 p-0.5 text-[11px]">
-                  <span className="rounded-full bg-[#f5f3ee] px-3 py-1 font-medium text-[#111111]">
-                    A month
-                  </span>
-                  <span className="px-3 py-1 text-[#8b8984]">A year</span>
-                </div>
-                <div className="rounded-2xl bg-[#1a1a1a] p-3 border border-white/[0.06]">
-                  <div className="text-xs font-medium mb-2">25 Oct to 24 Nov</div>
-                  <div className="grid grid-cols-7 gap-1 text-center text-[10px] text-[#8b8984]">
-                    {["M", "T", "W", "T", "F", "S", "S"].map((d, i) => (
-                      <span key={i}>{d}</span>
-                    ))}
-                    {Array.from({ length: 28 }).map((_, i) => {
-                      const d = ((i + 25) % 31) + 1;
-                      const isNetflix = d === 15;
-                      const hasBill = d === 2 || d === 5 || d === 10 || d === 12 || d === 18;
-                      return (
-                        <div
-                          key={i}
-                          className={`h-6 rounded-md flex items-center justify-center ${
-                            isNetflix
-                              ? "border border-[#f97316] bg-[#f97316]/20 text-white font-bold"
-                              : hasBill
-                              ? "bg-white/10 text-white"
-                              : ""
-                          }`}
-                        >
-                          {d}
+              <div className="w-[295px] rounded-[42px] border-[3.5px] border-[#2d2d2d] bg-[#121214] p-4 shadow-2xl space-y-3">
+                {recProgress < 0.72 ? (
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between text-[11px] text-[#8b8984]">
+                      <span>Balance ₹1,55,326</span>
+                      <span>9:41</span>
+                    </div>
+                    <div>
+                      <div className="text-[11px] text-[#8b8984]">Spent in October</div>
+                      <div className="text-3xl font-bold tabular-nums">
+                        {recProgress >= 0.45 ? "₹39,333" : "₹38,684"}
+                      </div>
+                    </div>
+                    <div className="relative rounded-2xl bg-[#f5f3ee] p-4 text-[#111111] space-y-3 overflow-hidden">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-medium text-[#666]">Did you pay?</span>
+                        <span className="h-7 w-7 rounded-lg bg-[#141414] text-[#E50914] font-black inline-flex items-center justify-center text-xs">
+                          N
+                        </span>
+                      </div>
+                      <div>
+                        <div className="text-2xl font-bold tabular-nums">₹649</div>
+                        <div className="text-xs text-[#666]">Netflix · Due 15 Nov</div>
+                      </div>
+                      {recProgress >= 0.45 && (
+                        <div className="inline-block rounded-lg border-[3px] border-[#C93B3B] px-3 py-0.5 text-sm font-black tracking-widest text-[#C93B3B] -rotate-6">
+                          PAID
                         </div>
-                      );
-                    })}
+                      )}
+                      <div className="grid grid-cols-2 gap-2 pt-1 text-xs">
+                        <span className="rounded-full bg-black/10 py-1.5 text-center">Not yet</span>
+                        <span className="rounded-full bg-[#111111] py-1.5 text-center font-semibold text-white">
+                          {recProgress >= 0.45 ? "Paid ✓" : "Paid"}
+                        </span>
+                      </div>
+                    </div>
                   </div>
-                </div>
-                <div className="flex items-center justify-between text-xs">
-                  <span>Coral card bill · Wed</span>
-                  <span className="tabular-nums">₹2,394</span>
-                </div>
+                ) : (
+                  <>
+                    <div className="text-xs text-[#8b8984]">Recurring payments</div>
+                    <div className="text-3xl font-bold tabular-nums">₹46,313</div>
+                    <div className="text-[11px] text-[#8b8984]">
+                      Estimated: ₹1,423 subscriptions, ₹44,890 bills
+                    </div>
+                    <div className="inline-flex rounded-full bg-white/10 p-0.5 text-[11px]">
+                      <span className="rounded-full bg-[#f5f3ee] px-3 py-1 font-medium text-[#111111]">
+                        A month
+                      </span>
+                      <span className="px-3 py-1 text-[#8b8984]">A year</span>
+                    </div>
+                    <div className="rounded-2xl bg-[#1a1a1d] p-3 border border-white/[0.06]">
+                      <div className="text-xs font-medium mb-2">25 Oct to 24 Nov</div>
+                      <div className="grid grid-cols-7 gap-1 text-center text-[10px] text-[#8b8984]">
+                        {["M", "T", "W", "T", "F", "S", "S"].map((d, i) => (
+                          <span key={i}>{d}</span>
+                        ))}
+                        {Array.from({ length: 28 }).map((_, i) => {
+                          const d = ((i + 25) % 31) + 1;
+                          const isNetflix = d === 15;
+                          const hasBill = d === 2 || d === 5 || d === 10 || d === 12 || d === 18;
+                          return (
+                            <div
+                              key={i}
+                              className={`h-6 rounded-md flex items-center justify-center ${
+                                isNetflix
+                                  ? "border border-[#f97316] bg-[#f97316]/20 text-white font-bold"
+                                  : hasBill
+                                  ? "bg-white/10 text-white"
+                                  : ""
+                              }`}
+                            >
+                              {d}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between text-xs">
+                      <span>Coral card bill · Wed</span>
+                      <span className="tabular-nums">₹2,394</span>
+                    </div>
+                  </>
+                )}
               </div>
             </div>
 
@@ -1517,8 +1684,61 @@ export function LandingPage() {
                 Add rent, Wi-Fi or Netflix once. When one is due, Panam asks if
                 you paid it. Tap Paid and the entry is made.
               </p>
+
+              {/* Scroll-Scrubbed Flipping Tear-Off Calendar (Nov 13 -> 14 -> 15 + PAID Stamp) */}
               <div className="pt-2">
-                <CalendarTearSticker />
+                {recProgress < 0.2 ? (
+                  <div className="w-60 rounded-2xl bg-[#F5F3EE] text-[#111111] shadow-2xl overflow-hidden rotate-[-2deg]">
+                    <div className="bg-[#C93B3B] px-5 py-2.5 text-center text-white font-medium text-base">
+                      November
+                    </div>
+                    <div className="px-6 pt-4 pb-8 text-center">
+                      <div className="text-7xl font-black text-[#1E1E1E] leading-none">13</div>
+                      <div className="mt-1 text-base text-[#78756E]">Friday</div>
+                    </div>
+                  </div>
+                ) : recProgress < 0.36 ? (
+                  <div className="w-60 rounded-2xl bg-[#F5F3EE] text-[#111111] shadow-2xl overflow-hidden rotate-[-1deg]">
+                    <div className="bg-[#C93B3B] px-5 py-2.5 text-center text-white font-medium text-base">
+                      November
+                    </div>
+                    <div className="px-6 pt-4 pb-8 text-center">
+                      <div className="text-7xl font-black text-[#1E1E1E] leading-none">14</div>
+                      <div className="mt-1 text-base text-[#78756E]">Saturday</div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="relative inline-block">
+                    <div className="w-60 rounded-2xl bg-[#F5F3EE] text-[#111111] shadow-2xl overflow-hidden rotate-[-3deg]">
+                      <div className="bg-[#C93B3B] px-5 py-2.5 text-center text-white font-medium text-base flex items-center justify-between">
+                        <span className="h-2 w-2 rounded-full bg-[#111111]/40" />
+                        <span>November</span>
+                        <span className="h-2 w-2 rounded-full bg-[#111111]/40" />
+                      </div>
+                      <div className="px-6 pt-4 pb-6 text-center">
+                        <div className="text-7xl font-black tracking-tight text-[#1E1E1E] leading-none">
+                          15
+                        </div>
+                        <div className="mt-1 text-base text-[#78756E]">Sunday</div>
+                        <div className="mt-2 font-hand text-xl text-[#1D4ED8] -rotate-3">
+                          Netflix, ₹649
+                        </div>
+                        <div
+                          className="mt-1 inline-block rounded-lg border-[3px] border-[#C93B3B] px-4 py-1 text-xl font-black tracking-widest text-[#C93B3B] bg-[#F5F3EE]/90 transition-all duration-300"
+                          style={{
+                            opacity: recProgress >= 0.45 ? 1 : 0,
+                            transform:
+                              recProgress >= 0.45
+                                ? "scale(1) rotate(-6deg)"
+                                : "scale(1.6) rotate(-14deg)",
+                          }}
+                        >
+                          PAID
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -1641,40 +1861,61 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* ================= CHAPTER 10: PRIVACY ================= */}
-        <section id="privacy" className="py-24 sm:py-32 border-t border-white/[0.08]">
-          <div className="max-w-3xl space-y-4">
-            <h2 className="font-serif-display text-5xl sm:text-6xl leading-[0.98]">
-              Private and ad-free, every day of the month.
-            </h2>
-          </div>
-          <div className="mt-12 grid grid-cols-1 md:grid-cols-3 gap-6">
-            {[
-              {
-                icon: ShieldCheck,
-                title: "No ads.",
-                desc: "Not one, anywhere in the app. No countdown banners, no loan offers.",
-              },
-              {
-                icon: Lock,
-                title: "Nothing sold.",
-                desc: "Your entries are never for sale, and zero third-party analytics run inside your ledger.",
-              },
-              {
-                icon: Smartphone,
-                title: "Phone-only, if you like.",
-                desc: "No account needed to start tracking. Sync only when you choose to sign in.",
-              },
-            ].map((item) => (
+        {/* ================= CHAPTER 10 (SCROLL ILLUMINATED): PRIVACY ================= */}
+        <section
+          id="privacy"
+          ref={privacyRef}
+          className="py-24 sm:py-32 border-t border-white/[0.08]"
+        >
+          <div className="grid grid-cols-1 lg:grid-cols-12 items-center gap-12">
+            <div className="lg:col-span-8 space-y-12">
+              <p className="text-sm text-[#9a9892]">
+                Private and ad-free, every day of the month.
+              </p>
+              {[
+                {
+                  thr: 0.0,
+                  title: "No ads.",
+                  desc: "Not one, anywhere in the app. No countdown banners, no loan offers.",
+                },
+                {
+                  thr: 0.28,
+                  title: "Nothing sold.",
+                  desc: "Your entries are never for sale, and zero third-party analytics run inside your ledger.",
+                },
+                {
+                  thr: 0.56,
+                  title: "Phone-only, if you like.",
+                  desc: "No account needed to start tracking. Sync only when you choose to sign in.",
+                },
+              ].map((item) => {
+                const lit = privProgress >= item.thr;
+                return (
+                  <div
+                    key={item.title}
+                    className={`space-y-2 transition-all duration-500 ${
+                      lit ? "opacity-100 translate-x-0" : "opacity-25 translate-x-2"
+                    }`}
+                  >
+                    <h3 className="font-serif-display text-5xl sm:text-6xl leading-[0.98] text-[#f5f3ee]">
+                      {item.title}
+                    </h3>
+                    <p className="text-sm sm:text-base text-[#8b8984]">{item.desc}</p>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="lg:col-span-4 flex justify-center">
               <div
-                key={item.title}
-                className="glass-card rounded-3xl p-6 space-y-3"
+                className="relative h-44 w-44 rounded-[44px] border border-white/15 bg-[#151517] p-6 shadow-2xl flex items-center justify-center transition-transform duration-500"
+                style={{
+                  transform: `rotate(${(-6 + privProgress * 12).toFixed(1)}deg) scale(${(0.95 + privProgress * 0.08).toFixed(2)})`,
+                }}
               >
-                <item.icon className="h-5 w-5 text-[#f97316]" />
-                <h3 className="text-lg font-semibold text-[#f5f3ee]">{item.title}</h3>
-                <p className="text-sm leading-relaxed text-[#9a9892]">{item.desc}</p>
+                <PanamMark size="xl" className="!h-28 !w-28" />
               </div>
-            ))}
+            </div>
           </div>
         </section>
 
@@ -1721,12 +1962,25 @@ export function LandingPage() {
         </section>
 
         {/* ================= CLOSING CTA ================= */}
-        <section id="closing" className="py-24 sm:py-32 text-center relative overflow-hidden">
-          <div className="hidden md:block absolute left-8 top-10 opacity-85">
+        <section id="closing" className="py-28 sm:py-36 text-center relative overflow-hidden">
+          <div className="hidden md:block absolute left-8 top-12 rounded-2xl bg-[#F5F1E8] px-4 py-2.5 text-[#111111] shadow-2xl -rotate-6 animate-float-slow">
+            <div className="text-xs font-bold tabular-nums">₹92,312 credited</div>
+            <div className="text-[10px] text-[#7a756c]">Salary</div>
+          </div>
+          <div className="hidden md:block absolute left-16 bottom-12 scale-75 opacity-90">
+            <ChaiSticker />
+          </div>
+          <div className="hidden md:block absolute left-48 bottom-6 scale-75 opacity-90">
             <TicketSticker />
           </div>
-          <div className="hidden md:block absolute right-10 bottom-8 opacity-90">
-            <PiggyBankSticker className="w-28 h-28" />
+          <div className="hidden md:block absolute right-14 top-12 opacity-95 rotate-6 animate-float-slow">
+            <PaidGreenBadge amount="₹1,350" />
+          </div>
+          <div className="hidden md:block absolute right-12 bottom-10 opacity-90">
+            <AutoSticker className="w-28 h-24" />
+          </div>
+          <div className="hidden md:block absolute right-48 bottom-6 opacity-90">
+            <PiggyBankSticker className="w-24 h-24" />
           </div>
           <div className="relative z-10 max-w-2xl mx-auto space-y-6">
             <div className="text-xs uppercase tracking-widest text-[#8b8984]">
